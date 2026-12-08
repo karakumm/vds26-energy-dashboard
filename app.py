@@ -37,9 +37,9 @@ HIGHLIGHTS = [
     ("1 · Where is electricity clean?", "Map & ranking", "Indicator = Low-carbon share of electricity", "24 of 195",
      "countries get at least 90% of their electricity from low-carbon sources, while 44 get under 10%. The median country in Europe "
      "(71%) and South America (66%) is far ahead of Asia (21%) and North America (13%). Worldwide the share rose from 33% (2010) to 41% (2024)."),
-    ("1 · Who is changing fastest?", "Map & ranking", "Indicator = Change in low-carbon share, 10 years", "+35 points",
-     "Venezuela, United Kingdom (+27), Turkey (+25) and Australia (+22) gained most over ten years (countries above 20 million people); "
-     "Mali (-39) and Ghana (-27) lost the most."),
+    ("1 · Who is changing fastest?", "Map & ranking", "Indicator = Change in low-carbon share, 10 years", "+54 points",
+     "Liberia gained most over ten years among countries with 5M+ people, ahead of Lebanon (+43), Palestine (+39), the Netherlands (+38) "
+     "and Belarus (+37). Big falls: Mali (-39), Congo (-34), Ghana (-27) and Cambodia (-26). The ranking shows the top and bottom 8 of these countries."),
     ("2 · Is the world's energy mix changing?", "Energy mix", "Countries to compare: none = World",  "87% fossil",
      "Coal, oil and gas still supply 87% of world energy in 2024 (90% in 1990). Oil fell from 41% to 34% and gas grew from 21% to 25%; "
      "wind and solar grew from almost 0 to 2.8%. Austria is different: coal 18% to 9%, hydro 15%, wind and solar 5.6%."),
