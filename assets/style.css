@@ -1,0 +1,54 @@
+/* Look of the dashboard: soft gradient page, glass cards, pill navigation.
+   Colours: blue = data, dark = selected, grey = rest (same as the charts). */
+:root { --Dash-Fill-Interactive-Strong: #257de0; --ink:#111827; --soft:#6b7685; --blue:#257de0; }
+html, body { margin: 0; height: 100%; }
+body { font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink);
+       background: radial-gradient(1200px 600px at 10% -10%, #dbe9ff 0%, transparent 60%),
+                   radial-gradient(900px 500px at 100% 0%, #e8e4ff 0%, transparent 55%), #f4f6fb; }
+.app { height: 100vh; box-sizing: border-box; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+/* header: title left, page pills right */
+.top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.title { margin: 2px 0 0; font-size: 26px; letter-spacing: -.02em; }
+.subtitle { font-size: 12.5px; color: var(--soft); margin-top: 2px; }
+.nav { display: flex; gap: 6px; background: rgba(255,255,255,.7); padding: 4px; border-radius: 999px; border: 1px solid #e3e8f0; }
+.pill { border: 0; background: transparent; padding: 7px 16px; border-radius: 999px; font-size: 13px; color: #3b4658; cursor: pointer; }
+.pill:hover { background: #eef3fb; }
+.pill.active { background: var(--ink); color: white; }
+
+/* cards */
+.card { background: rgba(255,255,255,.82); border: 1px solid #e6eaf2; border-radius: 18px; box-shadow: 0 6px 24px rgba(30,50,90,.07);
+        padding: 12px 16px; min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; }
+.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+.card-note { font-size: 12px; color: var(--soft); }
+
+/* filter bar */
+.filters { display: flex; gap: 18px; align-items: flex-end; padding: 10px 16px; }
+.filters .f { min-width: 0; }
+.label { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-bottom: 4px; }
+.btn { border: 1px solid #d5dbe6; background: white; border-radius: 10px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+.btn:hover { border-color: var(--blue); color: var(--blue); }
+.btn.primary { background: var(--ink); color: white; border-color: var(--ink); }
+
+/* pages: only one is visible; the charts fill it */
+.pages { flex: 1 1 0; min-height: 0; display: flex; }
+.page { flex: 1; min-height: 0; min-width: 0; display: flex; gap: 14px; }
+.page.grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; }
+.page.hidden { display: none !important; }
+.col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+
+/* fact tiles */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; overflow: auto; }
+.tile { background: #f3f6fc; border-radius: 12px; padding: 5px 12px; }
+.tile-label { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+.tile-value { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.tile-note { font-size: 11.5px; color: var(--soft); }
+
+/* dash controls a bit softer */
+.Select-control, .dash-dropdown { border-radius: 10px !important; }
+.card.filters { flex-direction: row; align-items: flex-end; gap: 20px; padding: 10px 18px 12px; }
+.card.filters .btn { margin-bottom: 2px; }
+
+.hl-number { font-size: 40px; font-weight: 650; letter-spacing: -.03em; color: var(--blue); margin: 6px 0 4px; }
+.hl-text { font-size: 14px; line-height: 1.5; color: #2b3445; margin-bottom: 10px; }
