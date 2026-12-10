@@ -1,28 +1,32 @@
 """
-Load the data and define the settings (indicators, energy sources, colours, start values).
-
-COLOUR THEME (the same in every chart):
-  blue = the data (map and bars)     dark = the countries the user selected     grey = all other countries
-  The energy mix chart is the only chart with several colours (one fixed colour per energy source).
+Loads the clean data and keeps all settings in one place: the indicators, the energy sources,
+the colours and the start values. If you want to change how the dashboard looks, start here.
 """
 import sys
 from pathlib import Path
 
 import pandas as pd
 
-# LOAD THE DATA
-# (inside the EXE the files are unpacked to sys._MEIPASS, otherwise they are next to this file)
-folder = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-data = pd.read_csv(folder / "data" / "energy_subset.csv")
-countries = data[data["iso_code"] != "WORLD"]                  # real countries
-world = data[data["iso_code"] == "WORLD"].set_index("year")    # world totals, a reference value
-NAMES = dict(zip(data["iso_code"], data["country"]))           # "AUT" -> "Austria"
-CONTINENTS = sorted(countries["continent"].unique())
-YEAR_MIN, YEAR_MAX = int(countries["year"].min()), int(countries["year"].max())
-GDP_LAST_YEAR = int(countries.dropna(subset=["gdp_per_capita"])["year"].max())   # GDP data end earlier
+# When the app runs as an EXE, PyInstaller unpacks our files into a temporary folder (sys._MEIPASS).
+# When we run it with Python, the files are simply next to this script.
+folder = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 
-# SETTINGS
-# column in the data: name in the dropdown. (The two "change" columns get a red-blue scale.)
+data = pd.read_csv(folder / "data" / "energy_subset.csv")
+# A few small islands have 0 kWh of energy per person. That is impossible, so it really means "no data".
+data["total_energy_per_capita_kwh"] = data["total_energy_per_capita_kwh"].replace(0, float("nan"))
+countries = data[data["iso_code"] != "WORLD"]                  # every country
+world = data[data["iso_code"] == "WORLD"].set_index("year")    # the world total, one row per year
+
+NAMES = dict(zip(data["iso_code"], data["country"]))           # e.g. "AUT" gives "Austria"
+CONTINENTS = sorted(countries["continent"].unique())
+YEAR_MIN = int(countries["year"].min())
+YEAR_MAX = int(countries["year"].max())
+
+DEFAULT_YEAR = 2024     # the newest year where almost all countries have electricity data
+GDP_LAST_YEAR = 2022    # the GDP data stop here
+
+# The indicators in the dropdown: column name in the data, and the text the user sees.
+# The last two show a change over time, so the map uses a red-white-blue scale for them.
 INDICATORS = {
     "low_carbon_electricity_share_pct": "Low-carbon share of electricity (%)",
     "renewables_electricity_share_pct": "Renewables share of electricity (%)",
@@ -35,10 +39,11 @@ INDICATORS = {
     "low_carbon_electricity_share_pct_change_10y": "Change in low-carbon electricity share, 10 years (points)",
 }
 
-# Energy sources, from the bottom of the stack to the top: name: (data columns to add up, colour).
-# The colours are a colour-blind-checked palette; neighbouring sources are easy to tell apart.
+# The energy sources in the energy mix chart, from the bottom of the stack to the top.
+# Each source has the data columns we add up and one fixed colour.
+# Coal is grey on purpose: red already means "decrease" on the map.
 SOURCES = {
-    "Coal": (["coal_energy_twh"], "#6b7280"),        # grey: coal is not confused with red = decrease on the map
+    "Coal": (["coal_energy_twh"], "#6b7280"),
     "Oil": (["oil_energy_twh"], "#6a4ce2"),
     "Gas": (["gas_energy_twh"], "#f2a600"),
     "Nuclear": (["nuclear_energy_twh"], "#ee7fac"),
@@ -47,17 +52,16 @@ SOURCES = {
     "Bioenergy & other": (["biofuels_energy_twh", "other_renewables_including_bioenergy_energy_twh"], "#f47230"),
 }
 
-# the colour theme of the whole dashboard
-BLUE_SCALE = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]       # light -> dark = low -> high
-RED_BLUE_SCALE = [[0, "#ec4647"], [0.5, "#ffffff"], [1, "#257de0"]]        # decrease - none (white) - increase
-BAR_BLUE = "#257de0"        # all bars
-SELECTED = "#111827"        # the countries you selected (dark ink), in every chart
-OTHER = "#b4bcc8"           # all other countries in the scatter plots
-WARN = "#b3261e"            # warning note inside a chart (GDP data end in 2022)
-NO_DATA = "#c3c8d0"         # countries without data on the map (grey, so not confused with white = no change)
-INK, SOFT_INK, GRID = "#1f2933", "#5b6573", "#e7eaee"
+# Our colour rules, the same in every chart:
+# blue shows the data, dark marks the countries the user selected, grey is everything else.
+BLUE_SCALE = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]   # light = low, dark = high
+RED_BLUE_SCALE = ["#ec4647", "#ffffff", "#257de0"]                      # decrease, no change, increase
+BAR_BLUE = "#257de0"
+SELECTED = "#111827"
+OTHER = "#b4bcc8"
+NO_DATA = "#c3c8d0"     # countries without data on the map
+WARN = "#b3261e"        # the small red note when GDP data are missing
+INK = "#1f2933"         # main text colour
+SOFT_INK = "#5b6573"    # lighter text for notes and axis titles
+GRID = "#e7eaee"
 FONT = "system-ui, 'Segoe UI', Roboto, Arial, sans-serif"
-
-# start values of the controls
-_count = countries.groupby("year")["low_carbon_electricity_share_pct"].count()
-DEFAULT_YEAR = int(_count[_count >= 0.8 * _count.max()].index.max())   # latest year with nearly complete data
