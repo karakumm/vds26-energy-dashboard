@@ -1,18 +1,19 @@
 """
-Prepare the data (run once).     python prepare_data.py path/to/owid_energy.csv
+Prepares the data. We only need to run this once:     python data_preprocess.py owid_energy.csv
 
-Reads the big OWID file (130 columns) and writes a small clean file: data/energy_subset.csv
+It reads the big file from Our World in Data (130 columns) and saves a small, clean file
+with only what the dashboard needs: data/energy_subset.csv
 """
 import sys
 from pathlib import Path
 
 import pandas as pd
-import pycountry_convert as pc          # turns a country code into a continent
+import pycountry_convert as pc      # a small package that knows the continent of every country code
 
-# The columns we need from the big file
+# The columns we keep from the big file
 COLUMNS = [
     "country", "year", "iso_code", "population", "gdp",
-    # energy supply per source (TWh), for the stacked area chart
+    # energy supply per source in TWh, for the energy mix chart
     "coal_energy_twh", "oil_energy_twh", "gas_energy_twh", "nuclear_energy_twh", "hydro_energy_twh",
     "solar_energy_twh", "wind_energy_twh", "biofuels_energy_twh",
     "other_renewables_including_bioenergy_energy_twh",
@@ -21,59 +22,57 @@ COLUMNS = [
     "fossil_fuels_electricity_share_pct", "nuclear_electricity_share_pct",
     "electricity_carbon_intensity_gco2eq_per_kwh", "low_carbon_energy_share_pct", "fossil_fuels_energy_share_pct",
 ]
-CONTINENTS = {"AF": "Africa", "AS": "Asia", "EU": "Europe", "NA": "North America",
-              "SA": "South America", "OC": "Oceania"}
-EXTRA = {"TLS": "Asia", "VAT": "Europe", "XKX": "Europe", "ESH": "Africa"}   # codes the package does not know
+
+CONTINENT_NAMES = {"AF": "Africa", "AS": "Asia", "EU": "Europe", "NA": "North America",
+                   "SA": "South America", "OC": "Oceania"}
+# A few codes the package does not know, so we add them by hand
+MISSING_CONTINENTS = {"TLS": "Asia", "VAT": "Europe", "XKX": "Europe", "ESH": "Africa"}
 
 
-def continent_of(iso3):
-    """'AUT' -> 'Europe' (None if unknown)."""
+def continent_of(code):
+    """Turns a country code into a continent, e.g. "AUT" gives "Europe"."""
     try:
-        iso2 = pc.country_alpha3_to_country_alpha2(iso3)
-        return CONTINENTS[pc.country_alpha2_to_continent_code(iso2)]
+        two_letter_code = pc.country_alpha3_to_country_alpha2(code)
+        return CONTINENT_NAMES[pc.country_alpha2_to_continent_code(two_letter_code)]
     except Exception:
-        return EXTRA.get(iso3)
+        return MISSING_CONTINENTS.get(code)     # None if we really don't know it
 
 
-def change_over(df, col, years):
-    """Value of `col` minus the value `years` earlier, for the same country (empty if not available).
-    Example: Austria 2020 minus Austria 2015."""
-    value = df.set_index(["country", "year"])[col]
-    earlier = pd.MultiIndex.from_arrays([df["country"], df["year"] - years])
-    return df[col].to_numpy() - value.reindex(earlier).to_numpy()
+def add_change(data, years):
+    """Adds a column with the change of the low-carbon electricity share over the last `years` years.
+    Example for 10 years: Austria 2024 minus Austria 2014. If the older value is missing, the change stays empty."""
+    column = "low_carbon_electricity_share_pct"
+    earlier = data[["country", "year", column]].copy()
+    earlier["year"] = earlier["year"] + years          # move the old value to the row of the later year
+    data = data.merge(earlier, on=["country", "year"], how="left", suffixes=("", "_before"))
+    data[f"{column}_change_{years}y"] = data[column] - data[f"{column}_before"]
+    return data.drop(columns=f"{column}_before")
 
 
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 
-# Leave the columns we need
-header = pd.read_csv(sys.argv[1], nrows=0).columns
-missing = [c for c in COLUMNS if c not in header]
-if missing:
-    sys.exit(f"These columns are not in the file: {missing}\nUse the new release from catalog.ourworldindata.org")
 data = pd.read_csv(sys.argv[1], usecols=COLUMNS)
 
-# New columns (calculated BEFORE cutting the years, because the change needs older values)
+# New columns. We calculate the changes before we cut the years below, because they need the older values.
 data["gdp_per_capita"] = data["gdp"] / data["population"]
-for years in (5, 10):
-    data[f"low_carbon_electricity_share_pct_change_{years}y"] = change_over(
-        data, "low_carbon_electricity_share_pct", years)
+data = add_change(data, 5)
+data = add_change(data, 10)
 
-# Countries have an ISO code (regions like "Europe" do not). "World" is kept as a reference row.
-is_world = data["country"] == "World"
-countries = data[data["iso_code"].notna() & ~is_world].copy()
-world = data[is_world].copy()
+# Real countries have a country code, regions like "Europe" or "Asia" do not.
+# We keep "World" as well, with its own code, because we use it as a reference.
+countries = data[data["iso_code"].notna()].copy()
+countries["continent"] = countries["iso_code"].map(continent_of)
+countries = countries.dropna(subset=["continent"])     # drops places without a continent, e.g. Antarctica
+
+world = data[data["country"] == "World"].copy()
 world["iso_code"] = "WORLD"
 world["continent"] = "World"
 
-# Add the continent to every country (countries without one, e.g. Antarctica, are dropped)
-countries["continent"] = countries["iso_code"].map(continent_of)
-countries = countries.dropna(subset=["continent"])
-
-# Put together, keep 1990 onwards, save
+# Put both together, keep the years from 1990 on and save
 result = pd.concat([countries, world]).drop(columns="gdp")
 result = result[result["year"] >= 1990]
-out = Path(__file__).resolve().parent / "data" / "energy_subset.csv"
-out.parent.mkdir(exist_ok=True)
-result.to_csv(out, index=False)
-print(f"Wrote {out}: {countries['iso_code'].nunique()} countries, {len(result):,} rows")
+output = Path(__file__).parent / "data" / "energy_subset.csv"
+output.parent.mkdir(exist_ok=True)
+result.to_csv(output, index=False)
+print(f"Saved {output}: {countries['iso_code'].nunique()} countries, {len(result):,} rows")

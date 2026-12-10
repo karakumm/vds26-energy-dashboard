@@ -1,204 +1,196 @@
 """
-five charts and the interaction (callbacks).
+The five charts and what happens when the user clicks or changes a filter.
 
-Data and settings are in config.py, small shared functions in helpers.py.
-Parts of this file:
-  1. The five charts      (each is a small function that returns a Plotly figure)
-  2. Callbacks            (what happens when the user clicks or changes a control)
-
-app.py imports this file; importing it registers the callbacks.
+The file has two parts:
+  1. One function per chart. Each one gets the data and returns a Plotly figure.
+  2. The callbacks. Dash runs them by itself whenever a filter changes or someone clicks a chart.
 """
 import numpy as np
 import pandas as pd
 import plotly.express as px
-from dash import Input, Output, State, callback, ctx, html, no_update
+from dash import Input, Output, State, callback, ctx, no_update
 
-from config import (BAR_BLUE, BLUE_SCALE, GDP_LAST_YEAR, INDICATORS, INK, NAMES,
-                    RED_BLUE_SCALE, SELECTED, SOURCES, WARN, YEAR_MAX, YEAR_MIN, data, world)
-from helpers import (SCATTER_GROUPS, color_range, countries_in, is_change, mark_selected,
-                     number, style_scatter, tidy)
+from config import (BAR_BLUE, BLUE_SCALE, GDP_LAST_YEAR, INDICATORS, INK, NAMES, NO_DATA,
+                    RED_BLUE_SCALE, SELECTED, SOURCES, WARN, data)
+from helpers import color_range, countries_in, is_change, mark_selected, tidy
+
+TOP_N = 5                   # how many countries the ranking shows at the top and at the bottom
+MIN_POPULATION = 1_000_000  # the ranking leaves out very small places like Gibraltar or Montserrat
+MAX_COUNTRIES = 2           # how many countries the energy mix shows next to each other
 
 
-# CHARTS
+# 1. THE CHARTS
+
 def fig_map(d, indicator, selected):
-    fig = px.choropleth(d, locations="iso_code", color=indicator, hover_name="country", custom_data=["iso_code"],
-                        color_continuous_scale=RED_BLUE_SCALE if is_change(indicator) else BLUE_SCALE,
+    """World map. The colour shows the chosen indicator, selected countries get a dark border."""
+    if is_change(indicator):
+        colors = RED_BLUE_SCALE     # change: red = went down, white = no change, blue = went up
+    else:
+        colors = BLUE_SCALE         # normal values: the darker, the higher
+    fig = px.choropleth(d, locations="iso_code", color=indicator, hover_name="country",
+                        custom_data=["iso_code"], color_continuous_scale=colors,
                         range_color=color_range(indicator), labels={indicator: INDICATORS[indicator]})
     fig.update_geos(fitbounds="locations", showframe=False, showcoastlines=False, projection_type="natural earth")
-    fig.update_layout(coloraxis_colorbar=dict(orientation="h", y=0, len=0.4, thickness=10, title=""), dragmode="pan")
-    # selected countries: thick dark outline
-    is_selected = d["iso_code"].isin(selected).to_numpy()
+
+    # With all continents we show the whole world: countries without data stay grey,
+    # and we cut off Antarctica because it has no data anyway.
+    if d["continent"].nunique() == 6:
+        fig.update_geos(showland=True, landcolor=NO_DATA, fitbounds=False,
+                        lataxis_range=[-56, 84], lonaxis_range=[-170, 190])
+
+    is_selected = d["iso_code"].isin(selected)
     fig.update_traces(marker_line_color=np.where(is_selected, SELECTED, "white").tolist(),
                       marker_line_width=np.where(is_selected, 2.5, 0.4).tolist(),
-                      hovertemplate="<b>%{hovertext}</b><br>" + INDICATORS[indicator] + ": %{z:,.1f}<extra></extra>")
+                      hovertemplate="<b>%{hovertext}</b><br>%{z:,.1f}<extra></extra>")
+    fig.update_layout(coloraxis_colorbar=dict(orientation="h", y=0, len=0.4, thickness=10, title=""),
+                      dragmode="pan")
     return fig
 
 
 def fig_bar(d, indicator, selected):
-    """The 8 highest and the 8 lowest countries. All bars blue, selected countries dark."""
-    ranked = d.dropna(subset=[indicator]).sort_values(indicator, ascending=False)
-    shown = pd.concat([ranked.head(8), ranked.tail(8)]).drop_duplicates("iso_code")
+    """Ranking of the highest and the lowest countries. Bars are blue, a decrease is red, selected countries dark.
+    We use bars here because length is much easier to compare than the colours on the map."""
+    ranked = d[d["population"] >= MIN_POPULATION].dropna(subset=[indicator])
+
+    # Many countries have exactly the same value, for example 100 % or 0 % low-carbon electricity.
+    # In that case the country with more people comes first, because it matters more.
+    top = ranked.sort_values([indicator, "population"], ascending=[False, False]).head(TOP_N)
+    bottom = ranked.sort_values([indicator, "population"], ascending=[True, False]).head(TOP_N)
+    shown = pd.concat([top, bottom[::-1]]).drop_duplicates("iso_code")   # the lowest country ends up at the very bottom
+
+    number_format = ",.0f" if shown[indicator].abs().max() >= 1000 else ".1f"   # 207,339 instead of 207339.4
     fig = px.bar(shown, x=indicator, y="country", orientation="h", custom_data=["iso_code"],
-                 labels={indicator: INDICATORS[indicator]}, text_auto=".1f")
-    fig.update_traces(marker_color=np.where(shown["iso_code"].isin(selected), SELECTED, BAR_BLUE).tolist(),
-                      textposition="outside", cliponaxis=False, textfont_size=10,      # numbers at the end of the bars
-                      hovertemplate="<b>%{y}</b><br>" + INDICATORS[indicator] + ": %{x:,.1f}<extra></extra>")
-    fig.update_yaxes(autorange="reversed", title="", dtick=1, tickfont_size=10)         # show every country name
+                 text_auto=number_format, labels={indicator: INDICATORS[indicator], "country": ""})
+    colors = np.where(shown[indicator] < 0, RED_BLUE_SCALE[0], BAR_BLUE)    # a decrease is red, like on the map
+    colors = np.where(shown["iso_code"].isin(selected), SELECTED, colors)    # selected countries are dark
+    fig.update_traces(marker_color=colors.tolist(), textposition="outside", cliponaxis=False)
+    lowest, highest = shown[indicator].min(), shown[indicator].max()
+    fig.update_xaxes(range=[min(lowest, 0) * 1.6, max(highest, 0) * 1.2])   # leave room for the numbers next to the bars
+    fig.update_yaxes(autorange="reversed")     # keep the order of the table: highest on top
     return fig
 
 
-def fig_area(selected, year, mode):
-    """Energy mix over time: one small chart per selected country (the world if none is selected)."""
-    chosen = data[data["iso_code"].isin(selected[:4] or ["WORLD"])]
-    mix = chosen[["country", "year"]].copy()
-    for name, (columns, _) in SOURCES.items():                       # one column per energy source
-        mix[name] = chosen[columns].sum(axis=1, min_count=1)
+def fig_area(selected, year):
+    """Energy mix over time: what share of a country's energy comes from each source.
+    One small chart per selected country. If nobody is selected, we show the world."""
+    codes = selected[:MAX_COUNTRIES] or ["WORLD"]
+    rows = data[data["iso_code"].isin(codes)]
+
+    # Add up the columns of each source, e.g. wind + solar, so we get one column per source
+    mix = rows[["country", "year"]].copy()
+    for source, (columns, _color) in SOURCES.items():
+        mix[source] = rows[columns].sum(axis=1, min_count=1)
+
+    # Plotly wants one row per country, year and source, so we turn the source columns into rows
     mix = mix.melt(id_vars=["country", "year"], var_name="source", value_name="twh")
-    share = mode == "share"
-    fig = px.area(mix, x="year", y="twh", color="source", facet_col="country", facet_col_wrap=2, facet_row_spacing=0.18,
-                  groupnorm="percent" if share else None,
-                  color_discrete_map={name: color for name, (_, color) in SOURCES.items()},
-                  category_orders={"country": [NAMES[iso] for iso in selected[:4]]},   # facets in selection order
-                  labels={"twh": "Share of energy (%)" if share else "Energy supply (TWh)", "year": ""})
-    for trace in fig.data:                                          # thin white edge, fill keeps the source colour
-        trace.update(line=dict(width=0.5, color="white"), fillcolor=SOURCES[trace.name][1])
-    fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1], font_color=INK))   # "country=Austria" -> "Austria"
-    fig.add_vline(x=year, line_dash="dot", line_color=SELECTED, row="all", col="all")        # the chosen year
-    fig.update_xaxes(tickvals=list(range(YEAR_MIN, YEAR_MAX + 1, 15)))                        # few year labels: no overlap
-    fig.update_traces(hovertemplate="%{x}: %{y:,.1f}<extra>%{fullData.name}</extra>")
-    fig.update_layout(legend=dict(orientation="h", y=-0.25, x=0))                             # legend below the charts
+
+    fig = px.area(mix, x="year", y="twh", color="source", facet_col="country",
+                  groupnorm="percent",      # show shares that add up to 100 %, not TWh
+                  color_discrete_map={source: color for source, (_columns, color) in SOURCES.items()},
+                  category_orders={"country": [NAMES[code] for code in codes]},
+                  labels={"twh": "Share of energy (%)", "year": ""})
+    fig.for_each_annotation(lambda a: a.update(text=a.text.replace("country=", ""), font_color=INK))
+    fig.for_each_trace(lambda trace: trace.update(fillcolor=trace.line.color))   # full colours, not see-through
+    fig.add_vline(x=year, line_dash="dot", line_color=SELECTED)                  # marks the year on the slider
+    fig.update_traces(line_width=0.5, hovertemplate="%{x}: %{y:.1f}%<extra>%{fullData.name}</extra>")
+    fig.update_layout(legend=dict(orientation="h", y=-0.2, x=0, title=""))
     return fig
 
 
 def fig_wealth(year, continents, selected):
-    """GDP per person vs. energy per person (GDP ends earlier, so the last year with GDP is used)."""
-    shown_year = min(year, GDP_LAST_YEAR)
-    d = countries_in(shown_year, continents).dropna(
-        subset=["gdp_per_capita", "total_energy_per_capita_kwh", "population"])
-    fig = px.scatter(mark_selected(d, selected), x="gdp_per_capita", y="total_energy_per_capita_kwh",
-                     size="population", size_max=32, hover_name="country", custom_data=["iso_code"], text="label",
-                     log_x=True, log_y=True, **SCATTER_GROUPS,
-                     labels={"gdp_per_capita": "GDP per person ($)", "total_energy_per_capita_kwh": "kWh per person"})
-    style_scatter(fig)
-    fig.update_traces(hovertemplate="<b>%{hovertext}</b><br>GDP per person: $%{x:,.0f}<br>Energy per person: %{y:,.0f} kWh<extra></extra>")
-    fig.update_xaxes(dtick=1)               # log axes: one tick per power of ten (1k, 10k, 100k)
+    """Scatter plot: GDP per person against energy use per person. The dot size is the population.
+    Both axes are on a log scale, because rich and poor countries differ by a factor of 100 or more."""
+    year = min(year, GDP_LAST_YEAR)     # GDP stops in 2022, so for later years we show 2022
+    d = countries_in(year, continents).dropna(subset=["gdp_per_capita", "total_energy_per_capita_kwh", "population"])
+    d = mark_selected(d, selected)
+    fig = px.scatter(d, x="gdp_per_capita", y="total_energy_per_capita_kwh", size="population", size_max=30,
+                     hover_name="country", custom_data=["iso_code"], text="label", log_x=True, log_y=True,
+                     labels={"gdp_per_capita": "GDP per person ($, log scale)",
+                             "total_energy_per_capita_kwh": "Energy per person (kWh, log scale)"})
+    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center",
+                      hovertemplate="<b>%{hovertext}</b><br>GDP per person: $%{x:,.0f}"
+                                    "<br>Energy: %{y:,.0f} kWh<extra></extra>")
+    fig.update_xaxes(dtick=1)           # on a log axis this means one label for 1k, 10k, 100k
     fig.update_yaxes(dtick=1)
-    if shown_year != year:
-        fig.add_annotation(text=f"GDP data end in {GDP_LAST_YEAR}: showing {GDP_LAST_YEAR}", x=1, y=0,
-                           xref="paper", yref="paper", xanchor="right", showarrow=False, font_color=WARN)
     return fig
 
 
 def fig_renewables(d, selected):
-    """Renewables share vs. carbon intensity of electricity. Dot size = nuclear share."""
+    """Scatter plot: share of renewable electricity against how much CO2 one kWh of electricity causes.
+    The dot size is the nuclear share, so countries like France stand out."""
     d = d.dropna(subset=["renewables_electricity_share_pct", "electricity_carbon_intensity_gco2eq_per_kwh"])
-    d = mark_selected(d, selected).assign(nuclear=d["nuclear_electricity_share_pct"].fillna(0) + 2)
+    d = d.assign(nuclear=d["nuclear_electricity_share_pct"].fillna(0) + 2)   # +2 so countries without nuclear still get a small dot
+    d = mark_selected(d, selected)
     fig = px.scatter(d, x="renewables_electricity_share_pct", y="electricity_carbon_intensity_gco2eq_per_kwh",
                      size="nuclear", size_max=18, hover_name="country", custom_data=["iso_code"], text="label",
-                     **SCATTER_GROUPS,
                      labels={"renewables_electricity_share_pct": "Renewables share of electricity (%)",
-                             "electricity_carbon_intensity_gco2eq_per_kwh": "gCO2e per kWh"})
-    style_scatter(fig)
-    fig.update_traces(hovertemplate="<b>%{hovertext}</b><br>Renewables: %{x:.1f}% of electricity<br>Carbon intensity: %{y:,.0f} gCO2e/kWh<extra></extra>")
+                             "electricity_carbon_intensity_gco2eq_per_kwh": "Carbon intensity (gCO2e per kWh)"})
+    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center",
+                      hovertemplate="<b>%{hovertext}</b><br>Renewables: %{x:.0f}%"
+                                    "<br>%{y:,.0f} gCO2e/kWh<extra></extra>")
     return fig
 
 
-# CALLBACKS
-# Dash runs automatically when an Input changes;
-# its return value goes into the Output (State = only read, does not trigger).
-CLICK_CHARTS = ["map", "bar", "wealth", "renewables"]    # the charts where a click selects a country
+# 2. THE CALLBACKS
+# A callback is a normal function. Dash calls it when one of its Inputs changes
+# and puts what the function returns into the Outputs. A State is only read, it does not start the function.
+
+@callback(
+    Output("map", "figure"), Output("bar", "figure"), Output("area", "figure"),
+    Output("wealth", "figure"), Output("renewables", "figure"),
+    Input("indicator", "value"), Input("year", "value"), Input("continents", "value"), Input("selected", "value"),
+)
+def draw_charts(indicator, year, continents, selected):
+    """Runs whenever any filter changes and draws all five charts again, so they always show the same thing."""
+    selected = selected or []
+    d = countries_in(year, continents)
+
+    if is_change(indicator):
+        map_note = "blue = increase, red = decrease, grey = no data"
+    else:
+        map_note = "darker = higher, grey = no data"
+
+    wealth = tidy(fig_wealth(year, continents, selected),
+                  f"Wealth and energy use, {min(year, GDP_LAST_YEAR)}", "size = population")
+    if year > GDP_LAST_YEAR:
+        wealth.add_annotation(text=f"GDP data end in {GDP_LAST_YEAR}", x=1, y=0, xref="paper", yref="paper",
+                              xanchor="right", showarrow=False, font_color=WARN)
+
+    return (
+        tidy(fig_map(d, indicator, selected), f"{INDICATORS[indicator]}, {year}", map_note),
+        tidy(fig_bar(d, indicator, selected), f"Highest and lowest {TOP_N} countries, {year}",
+             "countries with 1M+ people, dark = selected"),
+        tidy(fig_area(selected, year), "Energy mix over time", "dotted line = chosen year"),
+        wealth,
+        tidy(fig_renewables(d, selected), f"Renewables and carbon intensity, {year}", "size = nuclear share"),
+    )
 
 
-# click on a country in the map, the bars or a scatter plot (or clear) -> change the selection
 @callback(
     Output("selected", "value"),
-    *[Output(chart, "clickData") for chart in CLICK_CHARTS],
-    *[Input(chart, "clickData") for chart in CLICK_CHARTS],
+    Output("map", "clickData"), Output("bar", "clickData"), Output("wealth", "clickData"), Output("renewables", "clickData"),
+    Input("map", "clickData"), Input("bar", "clickData"), Input("wealth", "clickData"), Input("renewables", "clickData"),
     Input("clear", "n_clicks"),
     State("selected", "value"),
     prevent_initial_call=True,
 )
-def select_country(*args):
-    *clicks, _clear, selected = args
-    reset = (None,) * len(CLICK_CHARTS)       # clickData is reset, otherwise a second click would do nothing
+def select_country(map_click, bar_click, wealth_click, renewables_click, clear_clicks, selected):
+    """Runs when someone clicks a country in a chart or presses Clear.
+    A click adds the country to the selection, a second click on the same country removes it again.
+    We also reset the clicks of all four charts to None, otherwise clicking the same country twice does nothing."""
+    reset = (None, None, None, None)
+
     if ctx.triggered_id == "clear":
-        return ([], *reset)
-    click = dict(zip(CLICK_CHARTS, clicks))[ctx.triggered_id]
-    if not click or not click.get("points"):
-        return (no_update,) * (len(CLICK_CHARTS) + 1)
-    iso = click["points"][0]["customdata"][0]           # the country code stored in the chart
+        return [], *reset
+
+    click = ctx.triggered[0]["value"]        # the click data of the chart that was clicked
+    if not click:
+        return no_update, *reset
+
+    code = click["points"][0]["customdata"][0]   # every chart stores the country code with each point
     selected = list(selected or [])
-    if iso in selected:
-        selected.remove(iso)                            # clicked again = deselect
+    if code in selected:
+        selected.remove(code)
     else:
-        selected.append(iso)
-    return (selected, *reset)
-
-
-# any control changed -> redraw all five charts
-@callback(
-    Output("map", "figure"), Output("bar", "figure"), Output("area", "figure"),
-    Output("wealth", "figure"), Output("renewables", "figure"),
-    Input("indicator", "value"), Input("year", "value"), Input("continents", "value"),
-    Input("selected", "value"), Input("area-mode", "value"),
-)
-def draw_charts(indicator, year, continents, selected, area_mode):
-    selected = selected or []
-    d = countries_in(year, continents)
-    map_note = ("Blue = increase, red = decrease, white = no data" if is_change(indicator)
-                else "Darker = higher, white = no data")
-    return (
-        tidy(fig_map(d, indicator, selected), f"{INDICATORS[indicator]}, {year}", map_note,
-             "Indicator, Year, Continents"),
-        tidy(fig_bar(d, indicator, selected), f"Highest and lowest 8 countries, {year}",
-             "Dark = selected", "Indicator, Year, Continents", right=45),
-        tidy(fig_area(selected, year, area_mode), "Energy mix over time",
-             "Dotted line = year", "Countries, Energy mix", top=82),
-        tidy(fig_wealth(year, continents, selected), f"Wealth and energy use, {min(year, GDP_LAST_YEAR)}",
-             "Size = population", "Year, Continents, Countries"),
-        tidy(fig_renewables(d, selected), f"Renewables and carbon intensity, {year}",
-             "Size = nuclear share", "Year, Continents, Countries"),
-    )
-
-
-# key facts: small tiles (label + big number) in the side panel
-def tile(label, value, note=""):
-    return html.Div([html.Div(label, className="tile-label"), html.Div(value, className="tile-value"),
-                     html.Div(note, className="tile-note")], className="tile")
-
-
-@callback(
-    Output("facts", "children"),
-    Input("indicator", "value"), Input("year", "value"), Input("continents", "value"), Input("selected", "value"),
-)
-def show_facts(indicator, year, continents, selected):
-    d = countries_in(year, continents).dropna(subset=[indicator])
-    if d.empty:
-        return [html.Div("No data for this selection.", className="tile-note")]
-    high, low = d.loc[d[indicator].idxmax()], d.loc[d[indicator].idxmin()]
-    world_value = world.loc[year, indicator] if year in world.index else None
-    facts = [tile("Highest", number(high[indicator]), high["country"]),
-             tile("Lowest", number(low[indicator]), low["country"]),
-             tile("Median", number(d[indicator].median()), f"{len(d)} countries"),
-             tile("World", number(world_value) if pd.notna(world_value) else "–", "global value")]
-    for iso in (selected or [])[:4]:                     # value and rank of each selected country
-        row = d[d["iso_code"] == iso]
-        if row.empty:
-            facts.append(tile(NAMES[iso], "no data"))
-        else:
-            rank = int((d[indicator] > row.iloc[0][indicator]).sum()) + 1
-            facts.append(tile(NAMES[iso], number(row.iloc[0][indicator]), f"rank {rank} of {len(d)}"))
-    return facts
-
-
-# play button: a timer moves the year slider forward
-@callback(Output("timer", "disabled"), Output("play", "children"), Input("play", "n_clicks"), State("timer", "disabled"))
-def play_pause(n_clicks, timer_disabled):
-    if not n_clicks:
-        return True, "▶ Play"
-    return (not timer_disabled), ("▶ Play" if not timer_disabled else "⏸ Pause")
-
-
-@callback(Output("year", "value"), Input("timer", "n_intervals"), State("year", "value"), prevent_initial_call=True)
-def next_year(_n, year):
-    return YEAR_MIN if year >= YEAR_MAX else year + 1
+        selected.append(code)
+    return selected, *reset
