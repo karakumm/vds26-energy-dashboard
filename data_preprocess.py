@@ -1,5 +1,5 @@
 """
-Prepare the data (run once).     python prepare_data.py path/to/owid_energy.csv
+Prepare the data (run once).     python data_preprocess.py owid_energy.csv
 
 Reads the big OWID file (130 columns) and writes a small clean file: data/energy_subset.csv
 """
