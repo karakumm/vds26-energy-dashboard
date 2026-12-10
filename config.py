@@ -23,6 +23,7 @@ NAMES = dict(zip(data["iso_code"], data["country"]))           # e.g. "AUT" give
 # We remember which ones, so the energy mix chart can say when a country has no data.
 HAS_ENERGY_MIX = set(data.loc[data["oil_energy_twh"].notna(), "iso_code"])
 CONTINENTS = sorted(countries["continent"].unique())
+CONTINENT_OF = dict(zip(countries["iso_code"], countries["continent"]))   # e.g. "AUT" gives "Europe"
 YEAR_MIN = int(countries["year"].min())
 YEAR_MAX = int(countries["year"].max())
 

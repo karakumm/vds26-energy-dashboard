@@ -10,8 +10,8 @@ import pandas as pd
 import plotly.express as px
 from dash import Input, Output, State, callback, ctx, no_update
 
-from config import (BAR_BLUE, BLUE_SCALE, GDP_LAST_YEAR, HAS_ENERGY_MIX, INDICATORS, INK, NAMES, NO_DATA,
-                    RED_BLUE_SCALE, SELECTED, SOURCES, WARN, data)
+from config import (BAR_BLUE, BLUE_SCALE, CONTINENT_OF, GDP_LAST_YEAR, HAS_ENERGY_MIX, INDICATORS, INK, NAMES,
+                    NO_DATA, RED_BLUE_SCALE, SELECTED, SOURCES, WARN, data)
 from helpers import color_range, countries_in, is_change, mark_selected, tidy
 
 TOP_N = 5                   # how many countries the ranking shows at the top and at the bottom
@@ -153,9 +153,14 @@ def draw_charts(indicator, year, continents, selected):
     else:
         map_note = "darker = higher, grey = no data"
 
+    # The energy mix follows the continent filter as well: with "Europe" chosen, only European countries
+    selected_here = [code for code in selected if not continents or CONTINENT_OF.get(code) in continents]
+
     # Only about 80 countries have energy mix data. If a selected country is not one of them, we say so.
-    no_mix = [NAMES[code] for code in selected if code not in HAS_ENERGY_MIX]
-    if no_mix:
+    no_mix = [NAMES[code] for code in selected_here if code not in HAS_ENERGY_MIX]
+    if len(no_mix) > 3:
+        area_note = "no energy mix data for " + ", ".join(no_mix[:3]) + f" and {len(no_mix) - 3} more"
+    elif no_mix:
         area_note = "no energy mix data for " + ", ".join(no_mix)
     else:
         area_note = "dotted line = chosen year"
@@ -170,7 +175,7 @@ def draw_charts(indicator, year, continents, selected):
         tidy(fig_map(d, indicator, selected), f"{INDICATORS[indicator]}, {year}", map_note),
         tidy(fig_bar(d, indicator, selected), f"Highest and lowest {TOP_N} countries, {year}",
              "countries with 1M+ people, dark = selected"),
-        tidy(fig_area(selected, year), "Energy mix over time", area_note),
+        tidy(fig_area(selected_here, year), "Energy mix over time", area_note),
         wealth,
         tidy(fig_renewables(d, selected), f"Renewables and carbon intensity, {year}", "size = nuclear share"),
     )
