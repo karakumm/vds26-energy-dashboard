@@ -28,3 +28,6 @@ h1 { margin: 0; font-size: 20px; }
 .filters { flex-direction: row; align-items: flex-end; gap: 16px; padding: 8px 14px; }
 .label { font-size: 11px; color: #5b6573; margin-bottom: 3px; }
 .button { border: 1px solid #c3c8d0; background: white; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+
+/* hide the "Select All" button of the dropdowns: selecting all 218 countries makes every chart unreadable */
+.dash-dropdown-actions .dash-dropdown-action-button:first-child { display: none; }
