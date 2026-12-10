@@ -59,14 +59,24 @@ def fig_map(d, indicator, selected):
 
 def fig_bar(d, indicator, selected):
     """Ranking of the highest and the lowest countries. Bars are blue, a decrease is red, selected countries dark.
-    We use bars here because length is much easier to compare than the colours on the map."""
+    We use bars here because length is much easier to compare than the colours on the map.
+    Selected countries that are not in the top or bottom group are shown in the middle with their rank."""
     ranked = d[d["population"] >= MIN_POPULATION].dropna(subset=[indicator])
 
     # Many countries have exactly the same value, for example 100 % or 0 % low-carbon electricity.
     # In that case the country with more people comes first, because it matters more.
-    top = ranked.sort_values([indicator, "population"], ascending=[False, False]).head(TOP_N)
+    ranked = ranked.sort_values([indicator, "population"], ascending=[False, False])
+    ranked["rank"] = range(1, len(ranked) + 1)      # 1 = highest value
+    top = ranked.head(TOP_N)
     bottom = ranked.sort_values([indicator, "population"], ascending=[True, False]).head(TOP_N)
-    shown = pd.concat([top, bottom[::-1]]).drop_duplicates("iso_code")   # the lowest country ends up at the very bottom
+
+    # Selected countries in between, e.g. "Austria (#27)", at most 3 of them so the chart stays readable
+    in_between = ranked["iso_code"].isin(selected) & ~ranked["iso_code"].isin(top["iso_code"]) \
+        & ~ranked["iso_code"].isin(bottom["iso_code"])
+    middle = ranked[in_between].head(3)
+    middle = middle.assign(country=middle["country"] + " (#" + middle["rank"].astype(str) + ")")
+
+    shown = pd.concat([top, middle, bottom[::-1]]).drop_duplicates("iso_code")   # the lowest country ends up at the very bottom
 
     number_format = ",.0f" if shown[indicator].abs().max() >= 1000 else ".1f"   # 207,339 instead of 207339.4
     fig = px.bar(shown, x=indicator, y="country", orientation="h", custom_data=["iso_code"],
@@ -76,7 +86,8 @@ def fig_bar(d, indicator, selected):
     fig.update_traces(marker_color=colors.tolist(), textposition="outside", cliponaxis=False)
     lowest, highest = shown[indicator].min(), shown[indicator].max()
     fig.update_xaxes(range=[min(lowest, 0) * 1.6, max(highest, 0) * 1.2])   # leave room for the numbers next to the bars
-    fig.update_yaxes(autorange="reversed")     # keep the order of the table: highest on top
+    # Keep the order of the table (highest on top) and show every name, Plotly would hide some on small screens
+    fig.update_yaxes(autorange="reversed", tickmode="linear", dtick=1, tickfont_size=10)
     return fig
 
 
@@ -184,7 +195,7 @@ def draw_charts(indicator, year, continents, selected):
     return (
         tidy(fig_map(d, indicator, selected), f"{INDICATORS[indicator]}, {year}", map_note),
         tidy(fig_bar(d, indicator, selected), f"Highest and lowest {TOP_N} countries, {year}",
-             "countries with 1M+ people, dark = selected"),
+             "countries with 1M+ people, dark = selected, # = rank"),
         tidy(fig_area(selected_here, year), "Energy mix over time", area_note),
         wealth,
         tidy(fig_renewables(d, selected), f"Renewables and carbon intensity, {year}", "size = nuclear share"),
