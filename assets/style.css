@@ -1,16 +1,16 @@
-/* Look of the dashboard. Plain white boxes on a light grey page, so the ink goes to the data.
-   The whole dashboard fits on one screen: header, filters, then two rows of charts that share the rest. */
-:root { --Dash-Fill-Interactive-Strong: #257de0; }   /* slider in the same blue as the data */
+/* The look of the dashboard. We keep it plain: white boxes on a light grey page, so the attention goes to the data.
+   The page is exactly one screen high. The two rows of charts share the space under the filters. */
+:root { --Dash-Fill-Interactive-Strong: #257de0; }   /* the slider gets the same blue as our data */
 html, body { margin: 0; height: 100%; background: #f4f5f7; color: #1f2933;
              font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
 .app { height: 100vh; box-sizing: border-box; padding: 10px 16px; display: flex; flex-direction: column; gap: 10px; }
 
-/* header */
+/* title at the top */
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 h1 { margin: 0; font-size: 20px; }
 .note { font-size: 12px; color: #5b6573; margin-top: 2px; }
 
-/* key findings: a button that opens a panel over the charts (HTML <details>, no Python needed) */
+/* the "Key findings" button and the panel that opens over the charts */
 .findings { position: relative; z-index: 10; }
 .findings summary { cursor: pointer; background: #111827; color: white; padding: 6px 14px; border-radius: 8px; font-size: 13px; }
 .findings-box { position: absolute; right: 0; width: 520px; max-height: 75vh; overflow: auto; background: white;
@@ -18,13 +18,13 @@ h1 { margin: 0; font-size: 20px; }
                 box-shadow: 0 6px 20px rgba(0, 0, 0, .15); }
 .findings-box p { margin: 2px 0 10px; }
 
-/* boxes and rows */
+/* the white boxes and the two rows of charts */
 .card { background: white; border: 1px solid #e3e6eb; border-radius: 10px; padding: 6px; min-width: 0; min-height: 0;
         display: flex; flex-direction: column; }
 .row { flex: 1; min-height: 0; display: flex; gap: 10px; }
 .graph { flex: 1; min-height: 0; }
 
-/* filter bar */
+/* the filter bar */
 .filters { flex-direction: row; align-items: flex-end; gap: 16px; padding: 8px 14px; }
 .label { font-size: 11px; color: #5b6573; margin-bottom: 3px; }
 .button { border: 1px solid #c3c8d0; background: white; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
