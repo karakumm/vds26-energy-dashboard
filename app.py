@@ -59,6 +59,7 @@ CAVEATS = [
     "Correlation is not causation: rich countries use more energy, but the data cannot say why.",
     "Continent medians count every country equally, small islands too.",
     "Electricity data are sparse before 2000 and for 2025. GDP ends in 2022.",
+    "The energy mix by source exists only for about 80 countries.",
     "Source: Our World in Data, Energy Dataset, release 2026-09-10.",
 ]
 

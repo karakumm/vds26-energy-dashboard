@@ -10,7 +10,7 @@ import pandas as pd
 import plotly.express as px
 from dash import Input, Output, State, callback, ctx, no_update
 
-from config import (BAR_BLUE, BLUE_SCALE, GDP_LAST_YEAR, INDICATORS, INK, NAMES, NO_DATA,
+from config import (BAR_BLUE, BLUE_SCALE, GDP_LAST_YEAR, HAS_ENERGY_MIX, INDICATORS, INK, NAMES, NO_DATA,
                     RED_BLUE_SCALE, SELECTED, SOURCES, WARN, data)
 from helpers import color_range, countries_in, is_change, mark_selected, tidy
 
@@ -72,14 +72,17 @@ def fig_bar(d, indicator, selected):
 
 def fig_area(selected, year):
     """Energy mix over time: what share of a country's energy comes from each source.
-    One small chart per selected country. If nobody is selected, we show the world."""
-    codes = selected[:MAX_COUNTRIES] or ["WORLD"]
+    One small chart per selected country. If nobody is selected, or no selected country
+    has energy mix data, we show the world."""
+    with_data = [code for code in selected if code in HAS_ENERGY_MIX]
+    codes = with_data[:MAX_COUNTRIES] or ["WORLD"]
     rows = data[data["iso_code"].isin(codes)]
 
-    # Add up the columns of each source, e.g. wind + solar, so we get one column per source
+    # Add up the columns of each source, e.g. wind + solar, so we get one column per source.
+    # A missing value counts as 0 here (it is usually a very small source, like biofuels).
     mix = rows[["country", "year"]].copy()
     for source, (columns, _color) in SOURCES.items():
-        mix[source] = rows[columns].sum(axis=1, min_count=1)
+        mix[source] = rows[columns].sum(axis=1)
 
     # Plotly wants one row per country, year and source, so we turn the source columns into rows
     mix = mix.melt(id_vars=["country", "year"], var_name="source", value_name="twh")
@@ -150,6 +153,13 @@ def draw_charts(indicator, year, continents, selected):
     else:
         map_note = "darker = higher, grey = no data"
 
+    # Only about 80 countries have energy mix data. If a selected country is not one of them, we say so.
+    no_mix = [NAMES[code] for code in selected if code not in HAS_ENERGY_MIX]
+    if no_mix:
+        area_note = "no energy mix data for " + ", ".join(no_mix)
+    else:
+        area_note = "dotted line = chosen year"
+
     wealth = tidy(fig_wealth(year, continents, selected),
                   f"Wealth and energy use, {min(year, GDP_LAST_YEAR)}", "size = population")
     if year > GDP_LAST_YEAR:
@@ -160,7 +170,7 @@ def draw_charts(indicator, year, continents, selected):
         tidy(fig_map(d, indicator, selected), f"{INDICATORS[indicator]}, {year}", map_note),
         tidy(fig_bar(d, indicator, selected), f"Highest and lowest {TOP_N} countries, {year}",
              "countries with 1M+ people, dark = selected"),
-        tidy(fig_area(selected, year), "Energy mix over time", "dotted line = chosen year"),
+        tidy(fig_area(selected, year), "Energy mix over time", area_note),
         wealth,
         tidy(fig_renewables(d, selected), f"Renewables and carbon intensity, {year}", "size = nuclear share"),
     )

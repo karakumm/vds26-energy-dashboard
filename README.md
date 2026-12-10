@@ -49,7 +49,7 @@ so the EXE has to be built on Windows. Rebuild it after every code change.
 | L07 Scalability | Semi-transparent points against overplotting, filters for year and continent, ranking limited to 5 + 5 countries with at least 1 million people. |
 | L07 Interaction | Navigation: zoom and pan on map and scatter plots. Selection: click highlights a country in all views. Details on demand: tooltips. Filter: year, indicator, continents. Brushing and linking: one callback redraws all five views. |
 | L08 LLMs | AI tools helped with the code. All findings were checked by us with `insights.py` (human in the loop). |
-| L09 Trust | Data source and release in the header, 0 kWh per person on a few small islands treated as missing data, log scales written in the axis titles, "GDP data end in 2022" note, missing data shown as grey, "Read with care" notes in the findings panel. |
+| L09 Trust | Data source and release in the header, 0 kWh per person on a few small islands treated as missing data, a note when a selected country has no energy mix data (only about 80 countries have it), log scales written in the axis titles, "GDP data end in 2022" note, missing data shown as grey, "Read with care" notes in the findings panel. |
 
 ## Typical live changes (exam practice)
 
