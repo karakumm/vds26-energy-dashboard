@@ -27,21 +27,31 @@ def fig_map(d, indicator, selected):
         colors = RED_BLUE_SCALE     # change: red = went down, white = no change, blue = went up
     else:
         colors = BLUE_SCALE         # normal values: the darker, the higher
-    fig = px.choropleth(d, locations="iso_code", color=indicator, hover_name="country",
+    has_value = d[indicator].notna()
+    fig = px.choropleth(d[has_value], locations="iso_code", color=indicator, hover_name="country",
                         custom_data=["iso_code"], color_continuous_scale=colors,
                         range_color=color_range(indicator), labels={indicator: INDICATORS[indicator]})
+    fig.update_traces(hovertemplate="<b>%{hovertext}</b><br>%{z:,.1f}<extra></extra>")
+
+    # Plotly does not draw countries without a value at all, so we add them as a second, grey layer.
+    # This way they can still be seen and clicked.
+    missing = d[~has_value]
+    fig.add_choropleth(locations=missing["iso_code"], z=[0] * len(missing), colorscale=[[0, NO_DATA], [1, NO_DATA]],
+                       showscale=False, hovertext=missing["country"], customdata=missing[["iso_code"]].values,
+                       hovertemplate="<b>%{hovertext}</b><br>no data<extra></extra>")
     fig.update_geos(fitbounds="locations", showframe=False, showcoastlines=False, projection_type="natural earth")
 
-    # With all continents we show the whole world: countries without data stay grey,
+    # With all continents we show the whole world: places that are not in the data at all stay grey too,
     # and we cut off Antarctica because it has no data anyway.
     if d["continent"].nunique() == 6:
         fig.update_geos(showland=True, landcolor=NO_DATA, fitbounds=False,
                         lataxis_range=[-56, 84], lonaxis_range=[-170, 190])
 
-    is_selected = d["iso_code"].isin(selected)
-    fig.update_traces(marker_line_color=np.where(is_selected, SELECTED, "white").tolist(),
-                      marker_line_width=np.where(is_selected, 2.5, 0.4).tolist(),
-                      hovertemplate="<b>%{hovertext}</b><br>%{z:,.1f}<extra></extra>")
+    # Selected countries get a thick dark border, all others a thin white one (in both layers)
+    for layer in fig.data:
+        is_selected = np.isin(layer.locations, selected)
+        layer.marker.line.color = np.where(is_selected, SELECTED, "white").tolist()
+        layer.marker.line.width = np.where(is_selected, 2.5, 0.4).tolist()
     fig.update_layout(coloraxis_colorbar=dict(orientation="h", y=0, len=0.4, thickness=10, title=""),
                       dragmode="pan")
     return fig

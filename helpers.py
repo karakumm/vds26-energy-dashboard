@@ -34,10 +34,18 @@ def mark_selected(d, selected):
     Selected countries get a dark dot with their name, all others a grey dot without a name.
     We sort the selected ones to the end, so they are drawn on top of the grey dots."""
     is_selected = d["iso_code"].isin(selected)
+    # The label of the other dots is a space, not an empty text: with empty texts Plotly
+    # sometimes forgets to draw the names when the selection changes.
     d = d.assign(color=np.where(is_selected, SELECTED, OTHER),
-                 label=np.where(is_selected, d["country"], ""),
+                 label=np.where(is_selected, d["country"], " "),
                  is_selected=is_selected)
     return d.sort_values("is_selected")
+
+
+def has_points(trace):
+    """True if a chart part has at least one value to draw. The map keeps its values in z, all other charts in x."""
+    values = trace.z if trace.type == "choropleth" else trace.x
+    return values is not None and len(values) > 0
 
 
 def tidy(fig, title, note):
@@ -52,4 +60,12 @@ def tidy(fig, title, note):
     )
     fig.update_xaxes(gridcolor=GRID, title_font_color=SOFT_INK)
     fig.update_yaxes(gridcolor=GRID, title_font_color=SOFT_INK)
+
+    # Some filters leave nothing to show, for example Africa before 2000 has no carbon intensity data.
+    # Then we write that into the chart instead of showing empty axes.
+    if not any(has_points(trace) for trace in fig.data):
+        fig.add_annotation(text="No data for this year and continent", x=0.5, y=0.5, xref="paper", yref="paper",
+                           showarrow=False, font=dict(size=13, color=SOFT_INK))
+        fig.update_xaxes(visible=False)
+        fig.update_yaxes(visible=False)
     return fig
