@@ -29,9 +29,9 @@ print("    median per continent:", d.groupby("continent")["low_carbon_electricit
 print(f"    world: {world.loc[2010, 'low_carbon_electricity_share_pct']:.0f}% in 2010, "
       f"{world.loc[YEAR, 'low_carbon_electricity_share_pct']:.0f}% in {YEAR}")
 
-# Question 1: who is changing fastest? Change over 10 years, only countries with 5M+ people
+# Question 1: who is changing fastest? Change over 10 years, only countries with 1M+ people like in the ranking
 change = "low_carbon_electricity_share_pct_change_10y"
-big = countries[(countries["year"] == YEAR) & (countries["population"] >= 5_000_000)].dropna(subset=[change])
+big = countries[(countries["year"] == YEAR) & (countries["population"] >= 1_000_000)].dropna(subset=[change])
 big = big.sort_values(change)
 print("1b) biggest gains:", big.tail(5)[["country", change]].round().values.tolist()[::-1])
 print("    biggest falls:", big.head(4)[["country", change]].round().values.tolist())
@@ -41,10 +41,6 @@ for year in (1990, YEAR):
     w = world.loc[year]
     print(f"2)  world {year}: fossil {share(w, ['coal', 'oil', 'gas']):.0f}%, oil {share(w, ['oil']):.0f}%, "
           f"gas {share(w, ['gas']):.0f}%, wind and solar {share(w, ['wind', 'solar']):.1f}%")
-for year in (1990, YEAR):
-    a = countries[(countries["country"] == "Austria") & (countries["year"] == year)].iloc[0]
-    print(f"    Austria {year}: coal {share(a, ['coal']):.0f}%, hydro {share(a, ['hydro']):.0f}%, "
-          f"wind and solar {share(a, ['wind', 'solar']):.1f}%")
 
 # Question 3: do richer countries use more energy?
 g = countries[countries["year"] == GDP_YEAR].dropna(subset=["gdp_per_capita", "total_energy_per_capita_kwh"])

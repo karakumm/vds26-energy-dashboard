@@ -31,16 +31,13 @@ DEFAULT_YEAR = 2024     # the newest year where almost all countries have electr
 GDP_LAST_YEAR = 2022    # the GDP data stop here
 
 # The indicators in the dropdown: column name in the data, and the text the user sees.
-# The last two show a change over time, so the map uses a red, white and blue scale for them.
+# We keep only indicators that add something new. A fossil share would just be 100 minus the low carbon share.
+# The last one shows a change over ten years, so the map uses a red, white and blue scale for it.
 INDICATORS = {
     "low_carbon_electricity_share_pct": "Low-carbon share of electricity (%)",
-    "renewables_electricity_share_pct": "Renewables share of electricity (%)",
-    "fossil_fuels_electricity_share_pct": "Fossil fuel share of electricity (%)",
     "electricity_carbon_intensity_gco2eq_per_kwh": "Carbon intensity of electricity (gCO2e/kWh)",
     "low_carbon_energy_share_pct": "Low-carbon share of total energy (%)",
-    "fossil_fuels_energy_share_pct": "Fossil fuel share of total energy (%)",
     "total_energy_per_capita_kwh": "Energy supply per person (kWh)",
-    "low_carbon_electricity_share_pct_change_5y": "Change in low-carbon electricity share, 5 years (points)",
     "low_carbon_electricity_share_pct_change_10y": "Change in low-carbon electricity share, 10 years (points)",
 }
 

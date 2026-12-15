@@ -13,8 +13,8 @@ def countries_in(year, continents):
 
 
 def is_change(column):
-    """True for the two indicators that show a change over 5 or 10 years."""
-    return column.endswith("_5y") or column.endswith("_10y")
+    """True for an indicator that shows a change over time, like the 10 year change."""
+    return "_change_" in column
 
 
 def color_range(column):

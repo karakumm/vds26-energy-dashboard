@@ -50,13 +50,13 @@ FINDINGS = [
      "Worldwide the share rose from 33% (2010) to 41% (2024).",
      dict(indicator="low_carbon_electricity_share_pct", year=2024, continents=None, selected=[])),
     ("1 · Who is changing fastest?",
-     "Among countries with 5M+ people, Liberia gained most in ten years (+54 points), ahead of Lebanon (+43), Palestine (+39), "
-     "the Netherlands (+38) and Belarus (+36). Big falls: Mali (-39), Congo (-34), Ghana (-27) and Cambodia (-25).",
-     dict(indicator="low_carbon_electricity_share_pct_change_10y", year=2024, continents=None, selected=["LBR", "NLD", "MLI"])),
+     "Among countries with 1M+ people, Liberia gained most in ten years (+54 points), ahead of Estonia (+45), Lithuania (+43), "
+     "Lebanon (+43) and Palestine (+39). Big falls: Mali (-39), Congo (-34), Ghana (-27) and Cambodia (-25).",
+     dict(indicator="low_carbon_electricity_share_pct_change_10y", year=2024, continents=None, selected=["EST", "LTU"])),
     ("2 · Is the world's energy mix changing?",
      "Coal, oil and gas still supply 87% of world energy in 2024 (90% in 1990). Oil fell from 41% to 34%, gas grew from 21% to 25%, "
-     "wind and solar grew from almost 0 to 2.8%. Austria: coal 18% to 9%, hydro 15%, wind and solar 5.6%.",
-     dict(indicator="fossil_fuels_energy_share_pct", year=2024, continents=None, selected=[])),
+     "wind and solar grew from almost 0 to 2.8%.",
+     dict(indicator="low_carbon_energy_share_pct", year=2024, continents=None, selected=[])),
     ("3 · Do richer countries use more energy?",
      "Yes: GDP and energy per person rise together (r = 0.94 on log scales, 165 countries, 2022). Iceland, Trinidad and Tobago "
      "and Turkmenistan use far more than their income suggests, Switzerland and Sri Lanka far less.",
