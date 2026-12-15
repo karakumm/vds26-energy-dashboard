@@ -1,61 +1,71 @@
+"""Small functions that more than one chart needs."""
 import numpy as np
 
 from config import FONT, GRID, INK, OTHER, SELECTED, SOFT_INK, countries
 
 
 def countries_in(year, continents):
-    """The countries of one year (only the chosen continents; none chosen = all)."""
+    """All countries of one year. If the user picked continents, only those."""
     d = countries[countries["year"] == year]
-    return d[d["continent"].isin(continents)] if continents else d
+    if continents:
+        d = d[d["continent"].isin(continents)]
+    return d
 
 
 def is_change(column):
-    return column.endswith(("_5y", "_10y"))
+    """True for an indicator that shows a change over time, like the 10 year change."""
+    return "_change_" in column
 
 
 def color_range(column):
-    """Fixed colour range per indicator, so colours mean the same in every year."""
+    """The range of the map colours. We keep it fixed for all years,
+    so the same colour always means the same value when you move the year slider."""
     values = countries[column].dropna()
-    if is_change(column):                                # changes: symmetric, 0 = neutral colour
-        limit = values.abs().quantile(0.98)
+    if is_change(column):
+        limit = values.abs().quantile(0.98)     # same distance on both sides, so 0 sits in the white middle
         return [-limit, limit]
-    return [0, 100 if column.endswith("_pct") else values.quantile(0.99)]
-
-
-def number(value):
-    """1234.5 -> '1,235'   12.34 -> '12.3'"""
-    return f"{value:,.0f}" if abs(value) >= 1000 else f"{value:,.1f}"
-
-
-def tidy(fig, title, note, controls, top=62, right=10):
-    """Same look for every chart: left-aligned title, one grey line saying how to read the chart
-    and which controls change it, same fonts, light grid."""
-    heading = f"<b>{title}</b><br><span style='font-size:11px;color:{SOFT_INK}'>{note} · Controls: {controls}</span>"
-    fig.update_layout(
-        title=dict(text=heading, x=0.01, xanchor="left", xref="container", y=1, yref="container", yanchor="top",
-                   pad=dict(t=14), font=dict(size=14, color=INK)),
-        margin=dict(l=10, r=right, t=top, b=10), template="plotly_white", legend_title_text="",
-        font=dict(family=FONT, size=12, color=INK), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-    )
-    fig.update_xaxes(gridcolor=GRID, linecolor=GRID, tickfont_color=SOFT_INK, title_font_color=SOFT_INK)
-    fig.update_yaxes(gridcolor=GRID, linecolor=GRID, tickfont_color=SOFT_INK, title_font_color=SOFT_INK)
-    return fig
+    if column.endswith("_pct"):
+        return [0, 100]                         # shares always go from 0 to 100 percent
+    return [0, values.quantile(0.99)]           # ignore the top 1 percent, otherwise most countries look pale
 
 
 def mark_selected(d, selected):
-    """Two new columns for the scatter plots: group ('Selected' / 'Other countries') and label
-    (country name for selected countries, empty for all others)."""
-    chosen = d["iso_code"].isin(selected)
-    return d.assign(group=np.where(chosen, "Selected", "Other countries"), label=d["country"].where(chosen, ""))
+    """Adds two columns for the scatter plots: the dot colour and a name label.
+    Selected countries get a dark dot with their name, all others a grey dot without a name.
+    We sort the selected ones to the end, so they are drawn on top of the grey dots."""
+    is_selected = d["iso_code"].isin(selected)
+    # The label of the other dots is a space, not an empty text: with empty texts Plotly
+    # sometimes forgets to draw the names when the selection changes.
+    d = d.assign(color=np.where(is_selected, SELECTED, OTHER),
+                 label=np.where(is_selected, d["country"], " "),
+                 is_selected=is_selected)
+    return d.sort_values("is_selected")
 
 
-def style_scatter(fig):
-    """Grey dots for all countries, dark dots with a name for the selected ones."""
-    fig.update_traces(marker_line_color="white", marker_line_width=0.6, textposition="top center")
-    fig.update_traces(selector=dict(name="Other countries"), opacity=0.6)
-    fig.update_traces(selector=dict(name="Selected"), opacity=1, textfont_color=SELECTED)
-    fig.update_layout(showlegend=False)
+def has_points(trace):
+    """True if a chart part has at least one value to draw. The map keeps its values in z, all other charts in x."""
+    values = trace.z if trace.type == "choropleth" else trace.x
+    return values is not None and len(values) > 0
 
 
-SCATTER_GROUPS = dict(color="group", color_discrete_map={"Other countries": OTHER, "Selected": SELECTED},
-                      category_orders={"group": ["Other countries", "Selected"]})   # selected drawn on top
+def tidy(fig, title, note):
+    """Gives every chart the same look: a bold title, a small grey line that explains
+    how to read the chart, the same font and a light grid."""
+    fig.update_layout(
+        title=dict(text=f"<b>{title}</b><br><span style='font-size:11px;color:{SOFT_INK}'>{note}</span>",
+                   x=0.01, y=1, yanchor="top", pad_t=16, font=dict(size=13, color=INK)),   # always at the very top
+        margin=dict(l=10, r=40, t=50, b=10),
+        template="plotly_white",
+        font=dict(family=FONT, size=11, color=INK),
+    )
+    fig.update_xaxes(gridcolor=GRID, title_font_color=SOFT_INK)
+    fig.update_yaxes(gridcolor=GRID, title_font_color=SOFT_INK)
+
+    # Some filters leave nothing to show, for example Africa before 2000 has no carbon intensity data.
+    # Then we write that into the chart instead of showing empty axes.
+    if not any(has_points(trace) for trace in fig.data):
+        fig.add_annotation(text="No data for this year and continent", x=0.5, y=0.5, xref="paper", yref="paper",
+                           showarrow=False, font=dict(size=13, color=SOFT_INK))
+        fig.update_xaxes(visible=False)
+        fig.update_yaxes(visible=False)
+    return fig
