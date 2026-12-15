@@ -53,7 +53,7 @@ def tidy(fig, title, note):
     how to read the chart, the same font and a light grid."""
     fig.update_layout(
         title=dict(text=f"<b>{title}</b><br><span style='font-size:11px;color:{SOFT_INK}'>{note}</span>",
-                   x=0.01, y=0.97, font=dict(size=13, color=INK)),
+                   x=0.01, y=1, yanchor="top", pad_t=16, font=dict(size=13, color=INK)),   # always at the very top
         margin=dict(l=10, r=40, t=50, b=10),
         template="plotly_white",
         font=dict(family=FONT, size=11, color=INK),

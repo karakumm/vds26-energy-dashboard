@@ -47,7 +47,7 @@ def fig_map(d, indicator, selected):
         fig.update_geos(showland=True, landcolor=NO_DATA, fitbounds=False,
                         lataxis_range=[-56, 84], lonaxis_range=[-170, 190])
 
-    # Selected countries get a thick dark border, all others a thin white one (in both layers)
+    # Selected countries get a thick dark border, all others a thin white one, in both layers
     for layer in fig.data:
         is_selected = np.isin(layer.locations, selected)
         layer.marker.line.color = np.where(is_selected, SELECTED, "white").tolist()
@@ -63,14 +63,14 @@ def fig_bar(d, indicator, selected):
     Selected countries that are not in the top or bottom group are shown in the middle with their rank."""
     ranked = d[d["population"] >= MIN_POPULATION].dropna(subset=[indicator])
 
-    # Many countries have exactly the same value, for example 100 % or 0 % low-carbon electricity.
+    # Many countries have exactly the same value, for example 100 % or 0 % low carbon electricity.
     # In that case the country with more people comes first, because it matters more.
     ranked = ranked.sort_values([indicator, "population"], ascending=[False, False])
     ranked["rank"] = range(1, len(ranked) + 1)      # 1 = highest value
     top = ranked.head(TOP_N)
     bottom = ranked.sort_values([indicator, "population"], ascending=[True, False]).head(TOP_N)
 
-    # Selected countries in between, e.g. "Austria (#27)", at most 3 of them so the chart stays readable
+    # Selected countries go in between, with their rank next to the name. At most 3, so the chart stays readable
     in_between = ranked["iso_code"].isin(selected) & ~ranked["iso_code"].isin(top["iso_code"]) \
         & ~ranked["iso_code"].isin(bottom["iso_code"])
     middle = ranked[in_between].head(3)
@@ -86,7 +86,7 @@ def fig_bar(d, indicator, selected):
     fig.update_traces(marker_color=colors.tolist(), textposition="outside", cliponaxis=False)
     lowest, highest = shown[indicator].min(), shown[indicator].max()
     fig.update_xaxes(range=[min(lowest, 0) * 1.6, max(highest, 0) * 1.2])   # leave room for the numbers next to the bars
-    # Keep the order of the table (highest on top) and show every name, Plotly would hide some on small screens
+    # Keep the order of the table with the highest on top, and show every name. Plotly would hide some on small screens
     fig.update_yaxes(autorange="reversed", tickmode="linear", dtick=1, tickfont_size=10)
     return fig
 
@@ -100,7 +100,7 @@ def fig_area(selected, year):
     rows = data[data["iso_code"].isin(codes)]
 
     # Add up the columns of each source, e.g. wind + solar, so we get one column per source.
-    # A missing value counts as 0 here (it is usually a very small source, like biofuels).
+    # A missing value counts as 0 here. It is usually a very small source, like biofuels.
     mix = rows[["country", "year"]].copy()
     for source, (columns, _color) in SOURCES.items():
         mix[source] = rows[columns].sum(axis=1)
@@ -114,7 +114,7 @@ def fig_area(selected, year):
                   category_orders={"country": [NAMES[code] for code in codes]},
                   labels={"twh": "Share of energy (%)", "year": ""})
     fig.for_each_annotation(lambda a: a.update(text=a.text.replace("country=", ""), font_color=INK))
-    fig.for_each_trace(lambda trace: trace.update(fillcolor=trace.line.color))   # full colours, not see-through
+    fig.for_each_trace(lambda trace: trace.update(fillcolor=trace.line.color))   # full colours, not see through
     fig.add_vline(x=year, line_dash="dot", line_color=SELECTED)                  # marks the year on the slider
     fig.update_traces(line_width=0.5, hovertemplate="%{x}: %{y:.1f}%<extra>%{fullData.name}</extra>")
     fig.update_layout(legend=dict(orientation="h", y=-0.2, x=0, title=""))
@@ -131,7 +131,7 @@ def fig_wealth(year, continents, selected):
                      hover_name="country", custom_data=["iso_code"], text="label", log_x=True, log_y=True,
                      labels={"gdp_per_capita": "GDP per person ($, log scale)",
                              "total_energy_per_capita_kwh": "Energy per person (kWh, log scale)"})
-    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center",
+    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center", cliponaxis=False,
                       hovertemplate="<b>%{hovertext}</b><br>GDP per person: $%{x:,.0f}"
                                     "<br>Energy: %{y:,.0f} kWh<extra></extra>")
     fig.update_xaxes(dtick=1)           # on a log axis this means one label for 1k, 10k, 100k
@@ -149,7 +149,7 @@ def fig_renewables(d, selected):
                      size="nuclear", size_max=18, hover_name="country", custom_data=["iso_code"], text="label",
                      labels={"renewables_electricity_share_pct": "Renewables share of electricity (%)",
                              "electricity_carbon_intensity_gco2eq_per_kwh": "Carbon intensity (gCO2e per kWh)"})
-    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center",
+    fig.update_traces(marker_color=d["color"], marker_opacity=0.7, textposition="top center", cliponaxis=False,
                       hovertemplate="<b>%{hovertext}</b><br>Renewables: %{x:.0f}%"
                                     "<br>%{y:,.0f} gCO2e/kWh<extra></extra>")
     return fig

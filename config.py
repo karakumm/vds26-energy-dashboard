@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# When the app runs as an EXE, PyInstaller unpacks our files into a temporary folder (sys._MEIPASS).
+# When the app runs as an EXE, PyInstaller unpacks our files into a temporary folder called sys._MEIPASS.
 # When we run it with Python, the files are simply next to this script.
 folder = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 
@@ -19,7 +19,7 @@ world = data[data["iso_code"] == "WORLD"].set_index("year")    # the world total
 
 NAMES = dict(zip(data["iso_code"], data["country"]))           # e.g. "AUT" gives "Austria"
 
-# The energy mix by source only exists for about 80 countries (the Energy Institute does not cover the rest).
+# The energy mix by source only exists for about 80 countries, the Energy Institute does not cover the rest.
 # We remember which ones, so the energy mix chart can say when a country has no data.
 HAS_ENERGY_MIX = set(data.loc[data["oil_energy_twh"].notna(), "iso_code"])
 CONTINENTS = sorted(countries["continent"].unique())
@@ -31,7 +31,7 @@ DEFAULT_YEAR = 2024     # the newest year where almost all countries have electr
 GDP_LAST_YEAR = 2022    # the GDP data stop here
 
 # The indicators in the dropdown: column name in the data, and the text the user sees.
-# The last two show a change over time, so the map uses a red-white-blue scale for them.
+# The last two show a change over time, so the map uses a red, white and blue scale for them.
 INDICATORS = {
     "low_carbon_electricity_share_pct": "Low-carbon share of electricity (%)",
     "renewables_electricity_share_pct": "Renewables share of electricity (%)",
