@@ -1,7 +1,7 @@
 """
 Prepares the data. We only need to run this once:     python data_preprocess.py owid_energy.csv
 
-It reads the big file from Our World in Data (130 columns) and saves a small, clean file
+It reads the big file from Our World in Data with 130 columns and saves a small, clean file
 with only what the dashboard needs: data/energy_subset.csv
 """
 import sys
@@ -39,7 +39,7 @@ def continent_of(code):
 
 
 def add_change(data, years):
-    """Adds a column with the change of the low-carbon electricity share over the last `years` years.
+    """Adds a column with the change of the low carbon electricity share over the last `years` years.
     Example for 10 years: Austria 2024 minus Austria 2014. If the older value is missing, the change stays empty."""
     column = "low_carbon_electricity_share_pct"
     earlier = data[["country", "year", column]].copy()

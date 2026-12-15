@@ -15,7 +15,7 @@ PARTS = ["coal", "oil", "gas", "nuclear", "hydro", "wind", "solar", "biofuels", 
 
 
 def share(row, sources):
-    """Share of total energy in percent, e.g. share(row, ["wind", "solar"])."""
+    """Share of total energy in percent for the given sources, for example wind and solar."""
     total = sum(row[f"{part}_energy_twh"] for part in PARTS)
     return 100 * sum(row[f"{source}_energy_twh"] for source in sources) / total
 
@@ -29,7 +29,7 @@ print("    median per continent:", d.groupby("continent")["low_carbon_electricit
 print(f"    world: {world.loc[2010, 'low_carbon_electricity_share_pct']:.0f}% in 2010, "
       f"{world.loc[YEAR, 'low_carbon_electricity_share_pct']:.0f}% in {YEAR}")
 
-# Question 1: who is changing fastest? (change over 10 years, only countries with 5M+ people)
+# Question 1: who is changing fastest? Change over 10 years, only countries with 5M+ people
 change = "low_carbon_electricity_share_pct_change_10y"
 big = countries[(countries["year"] == YEAR) & (countries["population"] >= 5_000_000)].dropna(subset=[change])
 big = big.sort_values(change)
